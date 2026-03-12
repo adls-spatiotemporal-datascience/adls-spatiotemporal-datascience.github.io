@@ -11,9 +11,12 @@ format: html
     - [🔗 Raster data on disk](raster-deepdive-on-disk.qmd){target="_blank"}
     - [Tasks](raster-deepdive-task.qmd)
 
+
+
 :::{.content-visible when-profile="dev"}
 
-
+- Webmapping
+    - [🔗 Webmapping](webmapping.qmd)
 - Interpolation / Density Estimation
     - [🔗 Density Estimation](interpolation-density.qmd){target="_blank"}
     - [🔗Interpolation Methods](interpolation-methods.qmd){target="_blank"}

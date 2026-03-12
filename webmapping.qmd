@@ -1,0 +1,473 @@
+---
+title: "Webmapping"
+---
+<!-- 
+todo:
+
+https://digital.ebp.ch/2024/11/25/dynamische-karte-mit-pmtiles-und-protomaps-erstellen/
+
+Billlion dollar code E1 21:26 -->
+
+
+## Today
+
+:::{.incremental}
+1. **What is a webmap?** — browser vs. desktop GIS, the rendering pipeline
+1. **The tile paradigm** — raster vs. vector tiles, z/x/y, Web Mercator
+1. **Encoding geodata for the web** — GeoJSON and its limits, MVT, PMTiles
+1. **Hosting geodata** — AGOL, self-hosted, cloud-native
+1. **The JavaScript ecosystem** — Leaflet, MapLibre GL, OpenLayers
+1. **R tools** — `leaflet`, `mapview`, `tmap`
+1. **Python tools** — `folium`, `lonboard`
+1. **Putting it together**
+:::
+
+<!-- # Part 1: Concepts {background-color="black"} -->
+
+# What is a Webmap? {background-color="#1269B0"}
+
+## What is a Webmap?
+
+- A map rendered and interacted with **inside a web browser**
+- No GIS software required — just a URL
+- Enables sharing spatial data with non-GIS audiences
+
+. . .
+
+- But browsers don't speak GIS natively — they speak **HTML, CSS, JavaScript**
+- Everything must be translated into web-friendly formats
+
+## Desktop GIS vs. Webmap
+
+| | **Desktop GIS** | **Webmap** |
+|---|---|---|
+| Rendering | Local application | Browser (JS / GPU) |
+| Data access | Local files or WFS | Tiles, GeoJSON, APIs |
+| Audience | GIS specialists | Anyone with a browser |
+| Interactivity | Rich, offline | Limited, but shareable |
+| Scale | Full datasets | Tiled, on demand |
+
+:::{.notes}
+Desktop GIS (QGIS, ArcGIS Pro) has no inherent constraint on data volume — it can load a 10 GB shapefile. Webmaps must be designed for the network: data is fetched incrementally as the user pans and zooms.
+:::
+
+## How Does a Webmap Render?
+
+1. Browser requests **tiles** for the current viewport and zoom level
+2. Tile server responds with image tiles (raster) or geometry data (vector)
+3. A **JavaScript library** composites tiles into a map canvas
+4. User pans/zooms → new tile requests are triggered
+
+. . .
+
+- This is fundamentally different from loading a shapefile: data arrives **on demand**, not all at once
+
+# The Tile Paradigm {background-color="#1269B0"}
+
+## The Tile Grid
+
+- The world is divided into a **pyramid of tiles** at discrete zoom levels
+- Each tile is addressed by **z / x / y**: zoom level, column, row
+- At zoom 0: 1 tile covers the whole world
+- Each zoom level quadruples the number of tiles
+
+```
+z=0:  1 tile    (1×1)
+z=1:  4 tiles   (2×2)
+z=2:  16 tiles  (4×4)
+...
+z=14: 268 million tiles
+```
+
+:::{.notes}
+Tiles are typically 256×256 or 512×512 pixels. The z/x/y addressing scheme is the same across Leaflet, MapLibre, OpenLayers, and all major tile servers — it is the de-facto standard (sometimes called "slippy map" tiles or XYZ tiles).
+:::
+
+## Raster Tiles vs. Vector Tiles
+
+| | **Raster tiles** | **Vector tiles** |
+|---|---|---|
+| Format | PNG / JPEG image | Protobuf-encoded geometry (`.pbf`) |
+| Rendering | Server-side | Client-side (browser / GPU) |
+| Styling | Baked into image | Defined in JSON, applied at runtime |
+| File size | Larger | Smaller |
+| Flexibility | Fixed style | One dataset, many styles |
+| Typical use | Basemaps, aerial imagery | Thematic data, interactive layers |
+
+## Web Mercator (EPSG:3857)
+
+- Nearly all webmaps use **Web Mercator** — the projection of the internet
+- Projects the sphere onto a square → convenient for tile grids
+- **Distortion**: areas near poles appear much larger than they are (Greenland ≈ Africa)
+- Angles are preserved (conformal) — useful for navigation
+
+. . .
+
+- Your data is likely in a different CRS → must be reprojected before serving
+- Tools handle this automatically, but be aware of the distortion
+
+:::{.notes}
+EPSG:3857 vs EPSG:4326: coordinates in Web Mercator are in meters (roughly), not degrees. Tile libraries expect EPSG:3857 internally; GeoJSON in the Mapbox Style Spec uses EPSG:4326. The distinction matters when building tile servers.
+:::
+
+# Encoding Geodata for the Web {background-color="#1269B0"}
+
+## GeoJSON
+
+- Human-readable, text-based format — geometry + attributes in one file
+- Natively understood by every webmapping library
+- Easy to embed directly in an HTML page or serve as a static file
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [{
+    "type": "Feature",
+    "geometry": { "type": "Point", "coordinates": [8.54, 47.37] },
+    "properties": { "name": "Zurich" }
+  }]
+}
+```
+
+## Limits of GeoJSON
+
+- **File size**: a 50 MB GeoJSON is painful to load in a browser — full download before anything renders
+- **No streaming**: browser must receive the entire file before it can display anything
+- **No tiling**: no concept of zoom levels — all features loaded regardless of viewport
+- **No built-in indexing**: spatial queries must happen client-side over all features
+- **Styling is separate**: the format carries no style information
+
+. . .
+
+- GeoJSON works well for **small datasets** (< ~5 MB) — for larger data, use tiles
+
+## Mapbox Vector Tiles (MVT)
+
+- Binary format (protobuf) — much smaller than GeoJSON
+- Geometry is encoded in **tile-local coordinates** (0–4096), not geographic
+- Attributes are included per feature → enables client-side filtering and styling
+- Zoom-level **generalization** built in: features are simplified at low zoom
+
+. . .
+
+- Spec is open — implemented by MapLibre, OpenLayers, deck.gl, and many tile servers
+- File extension: `.pbf` or `.mvt`
+
+## PMTiles
+
+- A **single-file archive** containing all tiles of a dataset
+- Tiles are addressed by z/x/y inside the file using a space-filling curve (Hilbert)
+- Clients fetch only the tiles they need using **HTTP range requests** — no tile server needed
+
+. . .
+
+- Host on any object storage (S3, Cloudflare R2, GitHub Pages)
+- Drastically simplifies deployment: one file, no server process
+- Generate with [**tippecanoe**](https://github.com/felt/tippecanoe) (GeoJSON → PMTiles)
+
+:::{.notes}
+PMTiles was developed by Protomaps. The key insight: HTTP range requests let a client read arbitrary byte ranges from a remote file — the same mechanism that enables video seeking. This means a static file on S3 can behave like a tile server.
+:::
+
+# Hosting Geodata {background-color="#1269B0"}
+
+## Three Hosting Strategies
+
+| | **Abstracted** | **Self-hosted** | **Cloud-native** |
+|---|---|---|---|
+| Example | ESRI ArcGIS Online | GeoServer + PostGIS | S3 + PMTiles |
+| Setup effort | Minimal | High | Medium |
+| Cost | Subscription | Infrastructure | Storage + bandwidth |
+| Control | Low | Full | Full |
+| Data freshness | Manual upload | Live from DB | Re-generate tiles |
+| Vendor lock-in | High | None | None |
+
+## ESRI ArcGIS Online (AGOL)
+
+- Cloud platform by ESRI — upload data, publish hosted feature layers, share maps
+- Handles tile generation, hosting, and access control automatically
+- Tight integration with ArcGIS Pro and the ESRI ecosystem
+- **Used widely in public administration and consulting**
+
+. . .
+
+- Downside: **subscription cost**, data leaves your infrastructure, limited customization
+- Feature services use ESRI's own REST API — not OGC-standard by default
+
+:::{.notes}
+AGOL is the dominant commercial platform for webmapping in government and enterprise. Students will very likely encounter it professionally. The vendor lock-in concern is real: migrating data and workflows away from AGOL is non-trivial.
+:::
+
+## Self-Hosted: GeoServer + PostGIS
+
+- **PostGIS**: spatial database (PostgreSQL extension) — data lives in your infrastructure
+- **GeoServer**: Java-based server that publishes PostGIS data as OGC-standard services (WMS, WFS, WMTS)
+- **pg_tileserv / Martin**: lightweight servers that generate vector tiles directly from PostGIS
+
+. . .
+
+```
+PostGIS  →  GeoServer  →  WMS / WMTS (raster tiles)
+PostGIS  →  Martin     →  MVT (vector tiles)
+```
+
+- Full control, no subscription — but you operate the infrastructure
+
+:::{.notes}
+GeoServer is the standard in many European geospatial authorities (swisstopo uses it, for example). Martin is a modern, fast Rust-based alternative for vector tiles specifically — much lighter weight than GeoServer.
+:::
+
+## Cloud-Native: S3 + PMTiles
+
+- Pre-generate tiles from your data → upload a single `.pmtiles` file to object storage
+- No server process — clients read tiles via HTTP range requests
+- Scales to any traffic: object storage is essentially unlimited bandwidth
+
+. . .
+
+```
+GeoJSON / PostGIS  →  tippecanoe  →  .pmtiles  →  S3 / R2
+                                                      ↓
+                                              MapLibre GL (client)
+```
+
+- Downside: tiles must be **regenerated** when data changes (not live)
+
+## OGC API Standards
+
+- Modern REST APIs replacing the older WMS/WFS protocols
+- **OGC API – Features**: query features by bbox, attribute, CRS — JSON responses
+- **OGC API – Tiles**: serve raster and vector tiles
+- **OGC API – Maps**: serve rendered map images
+
+. . .
+
+- Implementations: GeoServer, **pygeoapi** (Python), ldproxy
+- Advantage: standard interface → swap server without changing the client
+
+# The JavaScript Ecosystem {background-color="#1269B0"}
+
+## Three Main Libraries
+
+| Library | Tiles | Rendering | Complexity | Best for |
+|---|---|---|---|---|
+| **Leaflet** | Raster (+ plugins) | 2D Canvas / SVG | Low | Quick maps, simple overlays |
+| **MapLibre GL** | Vector (+ raster) | WebGL / GPU | Medium | Styled vector maps, large data |
+| **OpenLayers** | Raster + Vector | Canvas | High | OGC services, custom projections |
+
+## Leaflet
+
+- Lightweight (~40 kB), huge ecosystem of plugins
+- Best for: raster tile basemaps + simple GeoJSON overlays
+- Familiar to anyone who has used `leaflet` in R or `folium` in Python — they wrap this
+
+```js
+const map = L.map('map').setView([47.37, 8.54], 12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+L.geoJSON(myData).addTo(map);
+```
+
+## MapLibre GL JS
+
+- Open-source fork of Mapbox GL JS (since Mapbox went proprietary in 2021)
+- Renders vector tiles on the **GPU** via WebGL — smooth, fast, 3D-capable
+- Styling via a JSON style document (Mapbox Style Spec)
+- The library of choice for custom vector tile maps
+
+```js
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://demotiles.maplibre.org/style.json',
+  center: [8.54, 47.37],
+  zoom: 12
+});
+```
+
+## OpenLayers
+
+- Most feature-complete: WMS, WMTS, WFS, vector tiles, custom projections
+- Steeper learning curve — verbose API
+- Best for: applications requiring OGC service integration or non-Web-Mercator projections
+
+:::{.notes}
+OpenLayers is popular in European public sector GIS applications precisely because it handles OGC services (WMS from swisstopo, WFS from cantonal servers) better than any other library.
+:::
+
+<!-- # Part 2: Tools {background-color="black"} -->
+
+# R: leaflet, mapview, tmap {background-color="#1269B0"}
+
+## `leaflet`
+
+- R wrapper around Leaflet.js — pipe-based API
+- Good for: interactive maps in R Markdown / Quarto documents, Shiny apps
+
+```r
+library(leaflet)
+
+leaflet() |>
+  addTiles() |>                              # OpenStreetMap basemap
+  addPolygons(data = my_sf, label = ~name)   # sf object directly
+```
+
+- `addTiles()` defaults to OSM; swap with `addProviderTiles()` for other basemaps
+- Supports GeoJSON, `sf` objects, raster layers
+
+## `mapview`
+
+- One-line interactive maps from `sf` objects — ideal for quick exploration
+
+```r
+library(mapview)
+
+mapview(my_sf)                               # instant interactive map
+mapview(my_sf, zcol = "value")              # colour by attribute
+mapview(layer1) + mapview(layer2)            # layer stacking
+```
+
+- Wraps `leaflet` under the hood; adds layer controls, legends, popups automatically
+- Not for production maps — for exploration and communication during analysis
+
+## `tmap`
+
+- Designed for **publication-quality** maps — both static and interactive
+- `tmap_mode("view")` switches to an interactive Leaflet-based output
+
+```r
+library(tmap)
+
+tmap_mode("view")
+
+tm_shape(my_sf) +
+  tm_polygons("value", palette = "YlOrRd", title = "Forest share") +
+  tm_basemap("OpenStreetMap")
+```
+
+- Same code produces a static map with `tmap_mode("plot")` — great for reproducible workflows
+
+# Python: folium, lonboard {background-color="#1269B0"}
+
+## `folium`
+
+- Python wrapper around Leaflet.js — similar role to R's `leaflet`
+- Renders to HTML; integrates naturally with Jupyter notebooks
+
+```python
+import folium
+import geopandas as gpd
+
+gdf = gpd.read_file("data.geojson")
+
+m = folium.Map(location=[47.37, 8.54], zoom_start=12)
+folium.GeoJson(gdf).add_to(m)
+m   # displays in notebook
+```
+
+- Good for: quick interactive maps, sharing as standalone HTML files
+
+## `lonboard`
+
+- Built for **large datasets** — renders via deck.gl (WebGL) in Jupyter
+- Can handle millions of points or polygons where `folium` would freeze
+
+```python
+import lonboard
+
+layer = lonboard.ScatterplotLayer.from_geopandas(
+    gdf,
+    get_fill_color=[255, 0, 0, 180],
+    get_radius=50,
+)
+lonboard.Map(layers=[layer])
+```
+
+- Trade-off: less flexible styling than `folium`, requires a running Jupyter kernel
+
+:::{.notes}
+lonboard is based on deck.gl, the same WebGL rendering engine used by Uber's internal mapping tools. It is the practical answer to "I have 5 million GPS points, can I plot them interactively?" — folium/Leaflet cannot handle this.
+:::
+
+# JavaScript {background-color="#1269B0"}
+
+## Why Know Any JS at All?
+
+- R and Python wrappers are convenient — but they abstract away what's actually happening
+- Understanding the underlying JS helps when:
+  - Customizing beyond what wrappers expose
+  - Debugging broken maps
+  - Reading documentation for tile servers and style specs
+  - Building a standalone map without R/Python
+
+## A Minimal MapLibre Map
+
+```html
+<!DOCTYPE html>
+<html>
+<head>
+  <link href="https://unpkg.com/maplibre-gl/dist/maplibre-gl.css" rel="stylesheet"/>
+  <script src="https://unpkg.com/maplibre-gl/dist/maplibre-gl.js"></script>
+  <style> #map { height: 100vh; } </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    const map = new maplibregl.Map({       // <1>
+      container: 'map',
+      style: 'https://demotiles.maplibre.org/style.json',
+      center: [8.54, 47.37],
+      zoom: 12
+    });
+  </script>
+</body>
+</html>
+```
+
+1. The style URL points to a JSON document that defines all layers and sources
+
+## Adding Your Own Data
+
+```js
+map.on('load', () => {
+  map.addSource('forests', {              // <1>
+    type: 'geojson',
+    data: 'forests.geojson'
+  });
+
+  map.addLayer({                          // <2>
+    id: 'forests-fill',
+    type: 'fill',
+    source: 'forests',
+    paint: {
+      'fill-color': '#2d6a4f',
+      'fill-opacity': 0.6
+    }
+  });
+});
+```
+
+1. A **source** defines where the data comes from
+2. A **layer** defines how to render it — one source can feed many layers
+
+# Putting it Together {background-color="#1269B0"}
+
+## End-to-End: From PostGIS to Browser
+
+```
+PostGIS table
+    ↓  tippecanoe / Martin
+.pmtiles file or live tile endpoint
+    ↓  S3 / tile server
+MapLibre GL JS (browser)
+```
+
+- Data lives in a spatial database → tiles are generated (static) or served (dynamic)
+- Client fetches only the tiles it needs → scales to large datasets
+
+## Choosing the Right Stack
+
+- **Small data + quick sharing** → GeoJSON + `leaflet` / `folium`
+- **Large data + exploration** → `lonboard` in Jupyter
+- **Publication map** → `tmap` (static or interactive)
+- **Custom styled vector map** → PMTiles + MapLibre GL JS
+- **Enterprise / government** → AGOL or GeoServer + OGC services
+- **Live data from a database** → PostGIS + Martin + MapLibre GL JS
