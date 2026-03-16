@@ -5,105 +5,102 @@ title-slide-attributes:
   data-background-color: "black"
 ---
 
+## {data-background-image="images/wikiimages-map-of-the-world-74045_1280.jpg" class="blurred"}
+
+
 ## Today
 
+
 :::{.incremental}
-1. **The web constraint** — HTML, CSS, JS; why GIS files don't just work
-1. **Quick wins** — folium, leaflet: interactive maps in minutes
+1. **The web constraint** — HTML, CSS, JS
+1. **Quick wins** — tmap (leaflet) in R
 1. **The tile paradigm** — z/x/y, raster vs. vector tiles, Web Mercator
-1. **Encoding geodata** — GeoJSON and its limits, MVT, PMTiles
-1. **Exercise** — open the hood: what's inside a leaflet map?
-1. **Publishing without infrastructure** — GitHub Pages, S3, CORS
+1. **Encoding geodata** — GeoJSON, MVT, PMTiles
+1. **Exercise** — what's inside a leaflet map?
+1. **Publishing with minimal infrastructure** — GitHub Pages, S3
 1. **Choosing your stack**
 :::
+
 
 # The Web Constraint {background-color="#1269B0"}
 
 ## The Web Speaks Three Languages
 
 - Browsers understand exactly three things: **HTML** (structure), **CSS** (style), **JavaScript** (behaviour)
-- A Shapefile, GeoPackage, or GeoTIFF means nothing to a browser
+- A Shapefile, GeoPackage, or GeoTIFF are not browser native
 - To put a map on the web, geodata must be translated into something JS can work with
-
-. . .
-
 - A mapping library (Leaflet, MapLibre, …) bridges the gap — but the data still needs to arrive in the right format
 
 ## Two Ways Geodata Enters a Browser
 
-**Embedded** — data is serialised into the HTML/JS directly
+:::{.incremental}
+- **Embedded** — data is serialised into the HTML/JS directly
+  - GeoJSON stored as a JavaScript variable in the HTML file
+  - Browser has everything it needs on load
+  - Simple, but the entire dataset must download before anything renders
+- **Fetched on demand** — browser requests tiles as the user pans and zooms
+  - Only the tiles visible in the current viewport are loaded
+  - Scales to arbitrarily large datasets
+  - Requires the data to be pre-tiled
+:::
 
-- GeoJSON stored as a JavaScript variable in the HTML file
-- Browser has everything it needs on load
-- Simple, but the entire dataset must download before anything renders
-
-. . .
-
-**Fetched on demand** — browser requests tiles as the user pans and zooms
-
-- Only the tiles visible in the current viewport are loaded
-- Scales to arbitrarily large datasets
-- Requires the data to be pre-tiled
-
-. . .
+:::{.notes}
 
 → This distinction drives almost every decision in webmapping
+:::
+
 
 # Quick Wins {background-color="#1269B0"}
 
-## `folium`
-
-- Python wrapper around Leaflet.js — renders to a **standalone HTML file**
-
-```python
-import folium
-import geopandas as gpd
-
-gdf = gpd.read_file("cantons.geojson")
-
-m = folium.Map(location=[46.8, 8.2], zoom_start=8)
-folium.GeoJson(gdf).add_to(m)
-m.save("map.html")   # share this file with anyone
-```
-
-- The HTML file contains your GeoJSON **embedded as a JS variable**
-- Good for: quick sharing, Jupyter notebooks, small datasets (< ~5 MB)
-
-## `leaflet` (R)
-
-- R wrapper around Leaflet.js — same underlying library as `folium`
+## `tmap` (R)
 
 ```r
-library(leaflet)
-library(sf)
-
-cantons <- st_read("cantons.geojson")
-
-leaflet() |>
-  addTiles() |>                              # OSM raster basemap
-  addPolygons(data = cantons, label = ~name)
-```
-
-- `addTiles()` fetches OSM tiles on demand — not embedded
-- Save with `htmlwidgets::saveWidget(m, "map.html")` for a standalone file
-
-## `mapview` and `tmap` (R)
-
-```r
-# mapview: one line, instant interactive map — for exploration
-mapview(cantons, zcol = "area_km2")
-
-# tmap: publication-quality maps, static or interactive
 library(tmap)
-tmap_mode("view")   # switch to interactive; "plot" for static
+
+tmap_mode("view")   # interactive; "plot" for static print output
+
 tm_shape(cantons) +
   tm_polygons("area_km2", palette = "YlOrRd", title = "Area km²")
 ```
 
-- `mapview`: wraps leaflet, adds legends and popups automatically — not for publishing
-- `tmap`: same code produces print-ready static maps with `tmap_mode("plot")`
+- Same code produces print-ready static maps with `tmap_mode("plot")` — ideal for reproducible workflows
+- Uses `leaflet` (Leaflet.js) under the hood in interactive mode
+- Save as standalone HTML with `tmap_save(m, "map.html")`
+- Good for: quick sharing, small datasets (< ~5 MB)
 
 # The Tile Paradigm {background-color="#1269B0"}
+
+:::{.notes}
+Tiles are typically 256×256 or 512×512 pixels. The z/x/y addressing scheme is the same across Leaflet, MapLibre, OpenLayers, and all major tile servers — it is the de-facto standard (sometimes called "slippy map" tiles or XYZ tiles).
+:::
+
+## The Billion Dollar Code - The problem
+
+*Video shown in class only — watch **The Billion Dollar Code** (2021) on [Netflix](https://www.netflix.com/title/81074012)*
+
+## {background-iframe="https://player.vimeo.com/video/1173955671"}
+
+## The Billion Dollar Code - The idea
+
+*Video shown in class only — watch **The Billion Dollar Code** (2021) on [Netflix](https://www.netflix.com/title/81074012)*
+
+
+<!-- ## {background-video="images/part2.mp4"} -->
+
+## {background-iframe="https://player.vimeo.com/video/1173956740"}
+
+
+## The Billion Dollar Code - The solution
+
+*Video shown in class only — watch **The Billion Dollar Code** (2021) on [Netflix](https://www.netflix.com/title/81074012)*
+
+
+<!-- ## {background-video="images/part3.mp4"} -->
+
+## {background-iframe="https://player.vimeo.com/video/1173957006"}
+
+
+
 
 ## The Tile Grid
 
@@ -112,25 +109,30 @@ tm_shape(cantons) +
 - At zoom 0: 1 tile covers the whole world
 - Each zoom level quadruples the number of tiles
 
+
+```{r}
+#| echo: false
+
+
+library(dplyr)
+library(tinytable)
+
+
+tibble(z = c(0,1,2,7, 10, 14), x = 2^z, tiles = x^2) |> 
+  mutate(x = paste(x, "×", x)) |> 
+  setNames(c("Zoom Level", "Tiles","Total")) |> 
+  tt() |> 
+  format_tt(num_mark_big = "'", digits = 0) |> 
+  style_tt(align = "rcr")
+  
+
 ```
-z=0:  1 tile    (1×1)
-z=1:  4 tiles   (2×2)
-z=2:  16 tiles  (4×4)
-...
-z=14: 268 million tiles
-```
 
-:::{.notes}
-Tiles are typically 256×256 or 512×512 pixels. The z/x/y addressing scheme is the same across Leaflet, MapLibre, OpenLayers, and all major tile servers — it is the de-facto standard (sometimes called "slippy map" tiles or XYZ tiles).
-:::
 
-## The Billion Dollar Code
 
-<!-- CLIP: E1 ~21:26 — the tiling pyramid demo, ~3 min -->
+## {background-iframe="tiles.html" background-interactive="true"}
 
-:::{.notes}
-This scene shows the quadtree subdivision of the world into tiles — the same insight that made Google Earth (and its predecessors) work. After the clip: connect back to the z/x/y pyramid we just described. The algorithm of recursively subdividing tiles by zoom level was at the heart of the billion-dollar patent dispute between ART+COM and Google.
-:::
+
 
 ## Raster Tiles vs. Vector Tiles
 
@@ -155,7 +157,11 @@ This scene shows the quadtree subdivision of the world into tiles — the same i
 - Your data is likely in a different CRS → must be reprojected before serving
 - Tools handle this automatically, but be aware of the distortion
 
-# Encoding Geodata for the Web {background-color="#1269B0"}
+# Encoding Vector Geodata for the Web {background-color="#1269B0"}
+
+:::{.notes}
+*This section covers the vector tile pipeline (GeoJSON → MVT → PMTiles). Raster tiles follow the same z/x/y addressing but are pre-rendered server-side — producing and hosting them is outside today's scope.*
+:::
 
 ## GeoJSON
 
@@ -191,23 +197,28 @@ This scene shows the quadtree subdivision of the world into tiles — the same i
 - Geometry encoded in **tile-local integer coordinates** (0–4096), not lat/lon
 - Features are simplified at low zoom levels — less data transferred when zoomed out
 - Spec is open — implemented by MapLibre, OpenLayers, deck.gl
-
-. . .
-
 - File extension: `.pbf` or `.mvt`
 - MVT is the format of **individual tiles**; PMTiles packages them all into one file
+- GDAL can also write MVT (`ogr2ogr -f MVT`) — but outputs a directory tree, not a single archive
 
 ## PMTiles
 
 - A **single-file archive** containing all tiles of a dataset
-- Tiles are addressed by z/x/y inside the file using a space-filling curve (Hilbert)
+- Tiles are addressed by z/x/y <!-- inside the file using a space-filling curve (Hilbert) -->
 - Clients fetch only the tiles they need using **HTTP range requests** — no tile server needed
-
-. . .
-
 - Host on any object storage: S3, Cloudflare R2, GitHub Pages
 - One file, no server process, scales to any traffic
-- Generate with [**tippecanoe**](https://github.com/felt/tippecanoe) (GeoJSON → PMTiles)
+- Generate with [**tippecanoe**](https://github.com/felt/tippecanoe)
+
+```{mermaid}
+%%| echo: false
+
+flowchart LR
+  A[Geopackage] -->|gdal| B[GeoJSON]
+  B -->|tippecanoe| C[.pmtiles]
+
+```
+
 
 :::{.notes}
 PMTiles was developed by Protomaps. The key insight: HTTP range requests let a client read arbitrary byte ranges from a remote file — the same mechanism that enables video seeking. This means a static file on S3 can behave like a tile server without any running process.
@@ -217,20 +228,19 @@ PMTiles was developed by Protomaps. The key insight: HTTP range requests let a c
 
 ## Part 1: Open the Hood
 
-Create a leaflet map in R with two layers and save it as HTML:
+Create a tmap map with two layers and save it as HTML:
 
 ```r
-library(leaflet)
+library(tmap)
 library(sf)
-library(htmlwidgets)
 
 cantons <- st_read("cantons.geojson")
 
-m <- leaflet() |>
-  addTiles() |>
-  addPolygons(data = cantons, label = ~name)
+tmap_mode("view")
+m <- tm_shape(cantons) +
+  tm_polygons(col = "name")
 
-saveWidget(m, "map.html", selfcontained = TRUE)
+tmap_save(m, "map.html")
 ```
 
 Open `map.html` in your browser and **View Source** (`Ctrl+U` / `Cmd+U`)
@@ -267,29 +277,6 @@ Then:
 
 → Step-by-step instructions in the course notebook
 
-# Large Data in the Browser {background-color="#1269B0"}
-
-## `lonboard` — WebGL Rendering in Jupyter
-
-- Built for **large datasets** — renders via deck.gl (WebGL)
-- Handles millions of points where folium would freeze the browser
-
-```python
-import lonboard
-
-layer = lonboard.ScatterplotLayer.from_geopandas(
-    gdf,
-    get_fill_color=[255, 0, 0, 180],
-    get_radius=50,
-)
-lonboard.Map(layers=[layer])
-```
-
-. . .
-
-- **Requires a live Jupyter kernel** — cannot produce a standalone public URL
-- Use it for **exploration and analysis**, not for publishing maps publicly
-
 # Publishing Without Infrastructure {background-color="#1269B0"}
 
 ## Two Paths to a Public Map
@@ -299,7 +286,7 @@ lonboard.Map(layers=[layer])
 | Data size | < ~5 MB | Any size |
 | Output | Standalone HTML | `.pmtiles` + HTML |
 | Hosting | Anywhere (Drive, email, Pages) | Object storage or GitHub Pages |
-| Workflow | folium / leaflet → save | tippecanoe → upload |
+| Workflow | `tmap` → `tmap_save()` | tippecanoe → upload |
 | Requires a server? | No | No |
 
 Both paths produce a **static, serverless** public map.
@@ -320,7 +307,7 @@ your-repo/
 
 ## Object Storage (S3, R2) — The One Gotcha
 
-When serving PMTiles from S3 or Cloudflare R2, you must configure **CORS**:
+When serving PMTiles from S3 or Cloudflare R2, [you must configure **CORS**](https://docs.protomaps.com/pmtiles/cloud-storage#amazon-s3):
 
 ```json
 [{
@@ -352,9 +339,9 @@ Your PMTiles has your thematic data — you also need a **basemap**:
 
 # JavaScript and the Browser {background-color="#1269B0"}
 
-## What `folium` Actually Generates
+## What `tmap_save()` Actually Generates
 
-When you call `m.save("map.html")`, folium writes an HTML file that:
+When you call `tmap_save(m, "map.html")`, tmap writes an HTML file that:
 
 1. Loads Leaflet.js from a CDN
 2. Embeds your GeoJSON as a JS variable
@@ -363,7 +350,8 @@ When you call `m.save("map.html")`, folium writes an HTML file that:
 . . .
 
 Understanding this helps when:
-- Customising beyond what folium exposes
+
+- Customising beyond what `leaflet` exposes
 - Debugging a broken map
 - Reading MapLibre / Leaflet documentation
 - Building a standalone map for the PMTiles exercise
@@ -398,8 +386,8 @@ Understanding this helps when:
 
 ## Decision Guide
 
-- **Quick exploration** → `mapview` or `lonboard` in Jupyter
-- **Small data + sharing** → `folium` / `leaflet` → standalone HTML → any host
+- **Quick exploration / publication map** → `tmap`
+- **Small data + sharing** → `tmap` → `tmap_save()` → standalone HTML → any host
 - **Large data + public map** → tippecanoe → PMTiles → GitHub Pages / S3
 - **Custom styled vector map** → PMTiles + MapLibre GL JS + Protomaps basemap
 - **Enterprise / government** → AGOL or GeoServer (out of today's scope)
@@ -408,12 +396,12 @@ Understanding this helps when:
 
 The low-infrastructure path for most projects:
 
-```
-GeoDataFrame
-    ↓  geopandas.to_file("data.geojson")
-GeoJSON
-    ↓  tippecanoe -o data.pmtiles -zg data.geojson
-.pmtiles
-    ↓  git push
-GitHub Pages  →  public URL, no server, no subscription
+```{mermaid}
+%%| echo: false
+
+flowchart LR
+  A[sf object] -->|st_write| B[GeoJSON]
+  B -->|tippecanoe| C[.pmtiles]
+  C -->|git push| D[GitHub Pages]
+  D --> E([public URL: no server · no subscription])
 ```

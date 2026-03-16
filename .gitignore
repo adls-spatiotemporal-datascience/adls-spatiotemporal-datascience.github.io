@@ -12,3 +12,4 @@ zsh
 **/*.quarto_ipynb
 _site
 *_files
+*.mp4

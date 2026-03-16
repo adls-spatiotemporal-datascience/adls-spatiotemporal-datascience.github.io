@@ -66,11 +66,12 @@
 
 <script>
   // --- Map setup ---
-  const map = L.map('map', { zoomControl: true }).setView([20, 0], 1);
+  const map = L.map('map', { zoomControl: true, worldCopyJump: false, zoomDelta: 1, wheelPxPerZoomLevel: 120 }).setView([20, 0], 0);
 
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    maxZoom: 19
+    maxZoom: 19,
+    noWrap: true
   }).addTo(map);
 
   // --- Custom grid layer showing tile coordinates ---
@@ -80,7 +81,9 @@
       const z = coords.z;
       const x = coords.x;
       const y = coords.y;
-      const tmsY = Math.pow(2, z) - 1 - y;
+      const n = Math.pow(2, z);
+      if (x < 0 || x >= n || y < 0 || y >= n) return tile;
+      const tmsY = n - 1 - y;
 
       tile.style.cssText = [
         'border: 1px solid rgba(80, 120, 200, 0.5)',
@@ -116,7 +119,7 @@
     }
   });
 
-  new TileDebug({ opacity: 1, zIndex: 500 }).addTo(map);
+  new TileDebug({ opacity: 1, zIndex: 500, noWrap: true }).addTo(map);
 
   // --- Click handler: show tile details ---
   map.on('click', function (e) {

@@ -25,6 +25,8 @@ format:
       - auxilliary/style-terminal.css
     code-line-numbers: false
     highlight-style: atom-one
+    resources: 
+      - tiles.html
 
 bibliography: auxilliary/references.bib
 execute:
