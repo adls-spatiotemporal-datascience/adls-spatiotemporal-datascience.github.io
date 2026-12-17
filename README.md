@@ -2,6 +2,19 @@
 
 Quarto website for the Spatiotemporal Data Science course.
 
+## Course Metadata
+
+- **Programme:** Bachelor in Applied Digital Life Sciences (ADLS), 6th semester
+- **Schedule:** Tuesday mornings, 09:50–11:35
+- **Student group:** Same cohort as GISc and Geodatabases (GIScGDB)
+- **Prerequisites:** GISc and Geodatabases (all students); Image Processing for Remote Sensing (all but one)
+
+### Semester Notes
+
+| Semester | Students | Notes |
+|----------|----------|-------|
+| FS26     | 6        | All visited GIScGDB; all but one visited Image Processing for RS |
+
 ## Project structure
 
 The project is a single Quarto **website** (`project.type: website` in `_quarto.yml`).
@@ -19,6 +32,7 @@ This repository uses **tags** to mark the state of the course materials at the e
 | Tag   | Semester               |
 |-------|------------------------|
 | FS25  | Frühlingssemester 2025 |
+| FS26  | Frühlingssemester 2026 |
 
 ### Working with Tags
 

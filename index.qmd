@@ -31,9 +31,7 @@ library(gt)
 ```{r}
 #| label: tbl-schedule
 #| tbl-cap: The course schedule (might be subject to change).
-zeitplan <- read_xlsx("ADLS_Spatiotemporal_DataScience.xlsx")
-
-
+zeitplan <- read_xlsx("ADLS_Spatiotemporal_DataScience.xlsx", sheet = "FS27")
 
 zeitplan <- zeitplan[,3:8]
 
@@ -56,6 +54,7 @@ zeitplan |>
     .before = 1
   ) |>
   select(-c(Topic, Lecturer, Lecturer_long)) |>
+  mutate(Date = strftime(Date, format = "%d.%m.%Y")) |> 
   group_by(topic_lecturer) |>
   gt() |>
   tab_options(table.width = "100%") |>
