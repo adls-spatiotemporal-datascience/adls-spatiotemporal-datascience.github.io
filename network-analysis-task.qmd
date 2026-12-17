@@ -3,7 +3,7 @@ title: "🚀 Tasks"
 format: html
 ---
 
-As always, the data for this task is on moodle. Follow the instructions in [Submission via GitHub Pages](submission.qmd#sec-gh-pages) to create a new repo in the existing organization.
+## Centrality
 
 
 In this task, you will analyze the cycle network of Switzerland using R. The dataset comes from the [Federal Roads Office FEDRO](https://map.geo.admin.ch/#/map?lang=en&layers=ch.astra.veloland&bgLayer=void)  (ASTRA). 
@@ -33,5 +33,25 @@ The goal is to compute different centrality measures (*degree*, *betweenness* an
 ![](images/centrality.png)
 
 One possible way to visualize the results of your centrality analysis.
+
+:::
+
+
+## Routing
+
+
+In this task, you will do your do your own routing using the *Veloland* dataset from the previous task (*locations.gpkg* on moodle). Import the two datasets and convert the Veloland dataset to an *undirected* network using `sfnetworks`, as you did before.
+
+1. Subset a single location and call this `origin`
+2. Create a second object with all the other locations and call this `destination`
+3. Use the function `st_network_paths` from `sfnetworks` to calculate the shortest paths from `origin`, to `destination`, using the column `length` as weight
+4. The output returns a two column data.frame. The column `edge_paths` retuns the row numbers of the line segments that constitute the shortest path. Use these values to create an `sf` object for each path.  
+5. Visualize the result in a map. Include `origin` and `destination` in your visualization. See @fig-shortest-path for a possible way to visualize your result.
+
+
+:::{#fig-shortest-path .column-page}
+![](images/shortest_path.png)
+
+A possible way to visualize the results from your shortest path analysis.
 
 :::

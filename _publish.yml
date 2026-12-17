@@ -1,0 +1,4 @@
+- source: project
+  quarto-pub:
+    - id: 4a4908d0-cdad-4efe-a83f-ac316af55e22
+      url: https://ratnaweera.quarto.pub/spatiotemporal-datascience

@@ -8,7 +8,7 @@ title-slide-attributes:
 ## {data-background-image="images/wikiimages-map-of-the-world-74045_1280.jpg" class="blurred"}
 
 
-## Today
+## Today {visibility="hidden"}
 
 
 :::{.incremental}
@@ -24,7 +24,7 @@ title-slide-attributes:
 
 # The Web Constraint {background-color="#1269B0"}
 
-## The Web Speaks Three Languages
+## The Web
 
 - Browsers understand exactly three things: **HTML** (structure), **CSS** (style), **JavaScript** (behaviour)
 - A Shapefile, GeoPackage, or GeoTIFF are not browser native
@@ -50,23 +50,79 @@ title-slide-attributes:
 :::
 
 
-# Quick Wins {background-color="#1269B0"}
+# Exercise {background-color="#1269B0"}
 
 ## `tmap` (R)
 
-```r
+```{r}
+#| eval: false
 library(tmap)
-
+library(sf)
 tmap_mode("view")   # interactive; "plot" for static print output
 
+gpkg <- "data/vector-deepdive/swissboundaries3d_2024-01_2056_5728/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg"
+
+cantons <- st_read(gpkg, "tlm_kantonsgebiet")
+
 tm_shape(cantons) +
-  tm_polygons("area_km2", palette = "YlOrRd", title = "Area km²")
+  tm_polygons(fill = "kantonsflaeche")
 ```
 
-- Same code produces print-ready static maps with `tmap_mode("plot")` — ideal for reproducible workflows
-- Uses `leaflet` (Leaflet.js) under the hood in interactive mode
+  - Uses `leaflet` (Leaflet.js) under the hood in interactive mode
 - Save as standalone HTML with `tmap_save(m, "map.html")`
 - Good for: quick sharing, small datasets (< ~5 MB)
+
+
+## Part 1: Open the Hood
+
+- Create a `tmap` map using the cantonal data from `webmapping` (on Moodle)
+- save it as HTML (`tmap_save()`) with the name `index.html`
+- Open `index.html` in your browser toggle developper tools
+- Open `index.html` in VSCode
+
+
+```{r}
+#| eval: false
+#| echo: false
+library(tmap)
+library(sf)
+tmap_mode("view")   # interactive; "plot" for static print output
+
+gpkg <- "data/webmapping/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg"
+
+cantons <- st_read(gpkg, "tlm_kantonsgebiet")
+
+m <- tm_shape(cantons) +
+  tm_polygons(fill = "kantonsflaeche")
+
+tmap_save(m, "webmapping/index.html")
+```
+
+
+## Part 1: Questions
+
+Work through the HTML source and answer:
+
+1. Where is the canton polygon data? What format is it in?
+2. Where is the basemap? Is it embedded the same way — or something different?
+3. How large is `map.html`? Now swap cantons for the Swiss municipalities layer (~2300 polygons). What happens to file size?
+4. What would happen if you embedded a 100 MB dataset this way?
+
+:::{.notes}
+1. Line 936 — the entire `FeatureCollection` is serialised as a single minified JS variable, inlined directly in the HTML. Format: **GeoJSON**, embedded at page load. No network request needed.
+
+2. No — completely different mechanism. Lines ~4149+ contain URL templates like `https://tile.openstreetmap.org/{z}/{x}/{y}.png`. Leaflet fetches only the tiles visible in the current viewport on demand. The basemap imagery never lives in the file — it is streamed from OSM's CDN at runtime. Two mechanisms in one file: polygon data is **embedded**, basemap is **fetched on demand**.
+
+3. ~7.5 MB for 26 cantons. With ~2300 municipalities (88× more features, more detailed geometry) the file would grow to 50–150 MB+. The entire dataset must be serialised into the HTML — browser must download and parse it all before rendering.
+
+4. The HTML file itself would be 100 MB+. The browser must download everything before rendering. JS must parse and hold the GeoJSON in memory (~3–5× raw size → 300–500 MB RAM). On slow connections the map never loads. No spatial indexing: every pan/zoom re-evaluates all features client-side. → This is the core argument for the tile approach.
+:::
+
+
+
+
+
+
 
 # The Tile Paradigm {background-color="#1269B0"}
 
@@ -224,41 +280,8 @@ flowchart LR
 PMTiles was developed by Protomaps. The key insight: HTTP range requests let a client read arbitrary byte ranges from a remote file — the same mechanism that enables video seeking. This means a static file on S3 can behave like a tile server without any running process.
 :::
 
-# Exercise {background-color="#1269B0"}
 
-## Part 1: Open the Hood
-
-Create a tmap map with two layers and save it as HTML:
-
-```r
-library(tmap)
-library(sf)
-
-cantons <- st_read("cantons.geojson")
-
-tmap_mode("view")
-m <- tm_shape(cantons) +
-  tm_polygons(col = "name")
-
-tmap_save(m, "map.html")
-```
-
-Open `map.html` in your browser and **View Source** (`Ctrl+U` / `Cmd+U`)
-
-## Part 1: Questions
-
-Work through the HTML source and answer:
-
-1. Where is the canton polygon data? What format is it in?
-2. Where is the basemap? Is it embedded the same way — or something different?
-3. How large is `map.html`? Now swap cantons for the Swiss municipalities layer (~2300 polygons). What happens to file size?
-4. What would happen if you embedded a 100 MB dataset this way?
-
-. . .
-
-→ Class discussion before we continue
-
-## Part 2: GeoJSON → PMTiles (Homework)
+## Exercise Part 2 (optional)
 
 Convert the municipalities GeoJSON to PMTiles with tippecanoe:
 
@@ -275,9 +298,10 @@ Then:
 2. Push both files to a GitHub repository with Pages enabled
 3. Share your public URL
 
-→ Step-by-step instructions in the course notebook
 
-# Publishing Without Infrastructure {background-color="#1269B0"}
+
+
+# Publishing with minimal Infrastructure {background-color="#1269B0"}
 
 ## Two Paths to a Public Map
 
@@ -305,7 +329,7 @@ your-repo/
 - Works well for files up to ~100 MB
 - Larger files → use S3 or Cloudflare R2
 
-## Object Storage (S3, R2) — The One Gotcha
+## Object Storage (S3, R2)
 
 When serving PMTiles from S3 or Cloudflare R2, [you must configure **CORS**](https://docs.protomaps.com/pmtiles/cloud-storage#amazon-s3):
 
@@ -333,11 +357,10 @@ Your PMTiles has your thematic data — you also need a **basemap**:
 | [Stadia Maps](https://stadiamaps.com) | Unlimited for non-commercial | Yes |
 | OpenStreetMap (raster) | Rate-limited | No |
 
-. . .
 
-- **Protomaps**: vector tiles served from a CDN, no account needed — pairs naturally with PMTiles + MapLibre for a fully static stack
+<!-- - **Protomaps**: vector tiles served from a CDN, no account needed — pairs naturally with PMTiles + MapLibre for a fully static stack -->
 
-# JavaScript and the Browser {background-color="#1269B0"}
+<!-- # JavaScript and the Browser {background-color="#1269B0"}
 
 ## What `tmap_save()` Actually Generates
 
@@ -354,7 +377,7 @@ Understanding this helps when:
 - Customising beyond what `leaflet` exposes
 - Debugging a broken map
 - Reading MapLibre / Leaflet documentation
-- Building a standalone map for the PMTiles exercise
+- Building a standalone map for the PMTiles exercise -->
 
 ## A Minimal MapLibre Map
 
@@ -399,8 +422,9 @@ The low-infrastructure path for most projects:
 ```{mermaid}
 %%| echo: false
 
+
 flowchart LR
-  A[sf object] -->|st_write| B[GeoJSON]
+  A[Geopackage] -->|gdal| B[GeoJSON]
   B -->|tippecanoe| C[.pmtiles]
   C -->|git push| D[GitHub Pages]
   D --> E([public URL: no server · no subscription])
