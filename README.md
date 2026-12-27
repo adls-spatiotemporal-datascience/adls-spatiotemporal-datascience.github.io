@@ -13,7 +13,8 @@ Quarto website for the Spatiotemporal Data Science course.
 
 | Semester | Students | Notes |
 |----------|----------|-------|
-| FS26     | 6        | All visited GIScGDB; all but one visited Image Processing for RS |
+| FS26     | 10 (?)   | 9/10 visited GiScGDB and RS                                      |
+| FS27     | 6        | All visited GIScGDB; all but one visited Image Processing for RS |
 
 ## Project structure
 

@@ -3,6 +3,14 @@ title: "Slides"
 format: html
 ---
 
+
+:::{.callout-note title="Coming soon..."}
+
+We will add the slides and tasks session by session
+
+:::
+
+:::{.content-hidden}
 - Vector Deepdive
     - [📽 Topological Relations](vector-deepdive-topological-rel.qmd){target="_blank"}
     - [📽 DuckDB](vector-deepdive-duckdb.qmd){target="_blank"}
@@ -22,7 +30,7 @@ format: html
 - Movement Analysis II
     - [⚒ Tasks](movement-II-tasks.qmd)
 
-
+:::
 
 
 

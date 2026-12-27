@@ -11,7 +11,11 @@ Each task is submitted as a rendered Quarto document hosted on GitHub Pages.
 
 On GitHub:
 
-1. [Create a free organisation](https://github.com/organizations/plan) with a name of your choice and submit the URL to this organisation via email.
+1. [Create a free organisation on **GitHub.com**](https://github.com/organizations/plan) with a name of your choice and submit the URL to this organisation in the Moodle Database activity.
+
+   :::{.callout-important}
+   Use **GitHub.com** specifically — not GitLab, Gitea, or any other platform. This is required for the submission workflow used in this course.
+   :::
 
    **You need to do this only once, the rest of the steps are done for each task.**
 3. In this organisation, create a new, blank repository called `vector-deepdive`
@@ -42,4 +46,4 @@ On your local machine:
 
 ### Subsequent Weeks
 
-For each new task week, create a new repository in your organisation and follow the same workflow.
+For each new task week, create a new repository in your organisation, follow the same workflow, and submit the GitHub Pages & Repo URLs in the Moodle Database activity.
